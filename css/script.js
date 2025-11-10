@@ -2,6 +2,10 @@ const screen = document.getElementById("screen");
 let current = 0;
 let score = 0;
 let respuestasUsuario = []; // Guardar las respuestas para el repaso
+let nombreAlumno = ""; // Nombre del estudiante
+
+// URL de Google Apps Script
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzOfsd9n3Qy-_gzGh6YD4AFJWogP-AAYBcU-lM_b-ThU67lnIWvlmx6ydP00YoCAt3r/exec";
 
 // Sistema de sonido usando Web Audio API
 const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -151,8 +155,27 @@ function mostrarInicio() {
       Vas a enfrentar <strong>10 casos reales</strong> de proyectos arquitectónicos.<br><br>
       Tu misión: seleccionar el sistema de calefacción más adecuado según el contexto.
     </p>
-    <button onclick="mostrarCaso()">🚀 Comenzar Juego</button>
+    <div style="margin: 25px 0;">
+      <input type="text" id="nombreInput" placeholder="Ingresá tu nombre completo" 
+             style="width: 100%; padding: 15px; font-size: 16px; border-radius: 10px; 
+                    border: 2px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); 
+                    color: #fff; text-align: center;" />
+    </div>
+    <button onclick="iniciarJuego()">🚀 Comenzar Juego</button>
   `;
+}
+
+function iniciarJuego() {
+  const input = document.getElementById('nombreInput');
+  nombreAlumno = input.value.trim();
+  
+  if (nombreAlumno === "") {
+    alert("Por favor, ingresá tu nombre para continuar.");
+    input.focus();
+    return;
+  }
+  
+  mostrarCaso();
 }
 
 function mostrarCaso() {
@@ -236,7 +259,57 @@ function siguienteCaso() {
   }
 }
 
+// Función para enviar resultados a Google Sheets
+async function enviarResultados() {
+  const porcentaje = Math.round((score / casos.length) * 100);
+  
+  const datos = {
+    nombre: nombreAlumno,
+    puntaje: score,
+    total: casos.length,
+    porcentaje: porcentaje
+  };
+  
+  try {
+    const response = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(datos)
+    });
+    
+    return true;
+  } catch (error) {
+    console.error('Error al enviar resultados:', error);
+    return false;
+  }
+}
+
 function mostrarResultado() {
+  // Primero enviar resultados
+  screen.innerHTML = `
+    <div style="text-align: center; padding: 40px 20px;">
+      <h2>📤 Enviando resultados...</h2>
+      <p style="font-size: 1.1em;">Por favor esperá un momento.</p>
+      <div style="margin: 30px auto; width: 50px; height: 50px; border: 5px solid rgba(255,255,255,0.3); 
+                  border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+    </div>
+    <style>
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+    </style>
+  `;
+  
+  // Enviar y luego mostrar resultados
+  enviarResultados().then(() => {
+    setTimeout(mostrarResultadoFinal, 1500);
+  });
+}
+
+function mostrarResultadoFinal() {
   let mensaje = "";
   let porcentaje = (score / casos.length) * 100;
   
@@ -257,6 +330,9 @@ function mostrarResultado() {
     `<div class="record-badge">🏆 Récord actual: ${obtenerRecord()}/${casos.length}</div>`;
 
   screen.innerHTML = `
+    <div style="background: rgba(76, 175, 80, 0.2); padding: 12px; border-radius: 10px; margin-bottom: 15px; border: 2px solid rgba(76, 175, 80, 0.5);">
+      <p style="margin: 0; font-size: 0.95em;">✓ Tus resultados fueron enviados al profesor</p>
+    </div>
     <div class="progreso-container">
       <div class="progreso-barra" style="width: 100%"></div>
     </div>
@@ -309,6 +385,7 @@ function reiniciar() {
   current = 0;
   score = 0;
   respuestasUsuario = [];
+  nombreAlumno = "";
   mostrarInicio();
 }
 
